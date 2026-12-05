@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { io } from 'socket.io-client';
+import { connectSocket } from '../api/socket.js';
 import { ChefHat, RefreshCw, Play, CheckCircle2, Check, Truck } from 'lucide-react';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -26,7 +26,7 @@ export default function Cocina() {
   };
   useEffect(() => { load().catch(e=>setErr(e.message)); }, []);
   useEffect(() => {
-    const socket = io();
+    const socket = connectSocket();
     const refresh = () => load().catch(()=>{});
     socket.on('orders:created', refresh);
     socket.on('orders:updated', refresh);

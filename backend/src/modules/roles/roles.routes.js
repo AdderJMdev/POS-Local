@@ -20,7 +20,7 @@ function rolePayload(row) {
 }
 
 async function verifyAdminPassword(userId, password) {
-  const [[admin]] = await pool.query('SELECT password_hash FROM users WHERE id=?', [userId]);
+  const [[admin]] = await pool.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
   if (!admin || !verifyPassword(String(password || ''), admin.password_hash)) {
     throw forbidden('Contraseña de administrador incorrecta.');
   }
@@ -44,17 +44,17 @@ router.post('/', asyncHandler(async (req, res) => {
   if (name.length < 2) throw badRequest('El nombre del rol es obligatorio.');
   await verifyAdminPassword(req.user.id, req.body?.admin_password);
 
-  const [[duplicate]] = await pool.query('SELECT id FROM roles WHERE name=?', [name]);
+  const [[duplicate]] = await pool.query('SELECT id FROM roles WHERE name = $1', [name]);
   if (duplicate) throw badRequest('Ya existe un rol con ese nombre.');
 
   const permissions = sanitizePermissions(req.body?.permissions);
   const [result] = await pool.query(
-    'INSERT INTO roles (code, name, permissions, is_admin) VALUES (NULL, ?, ?, 0)',
+    'INSERT INTO roles (code, name, permissions, is_admin) VALUES (NULL, $1, $2, FALSE) RETURNING id',
     [name, JSON.stringify(permissions)]
   );
   const [[row]] = await pool.query(
     `SELECT r.*, (SELECT COUNT(*) FROM users u WHERE u.role_id = r.id) AS user_count
-     FROM roles r WHERE r.id=?`,
+     FROM roles r WHERE r.id = $1`,
     [result.insertId]
   );
   res.status(201).json({ role: rolePayload(row) });
@@ -62,23 +62,23 @@ router.post('/', asyncHandler(async (req, res) => {
 
 router.put('/:id', asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const [[existing]] = await pool.query('SELECT * FROM roles WHERE id=?', [id]);
+  const [[existing]] = await pool.query('SELECT * FROM roles WHERE id = $1', [id]);
   if (!existing) throw notFound('Rol no encontrado.');
 
   const name = String(req.body?.name ?? existing.name).trim();
   if (name.length < 2) throw badRequest('El nombre del rol es obligatorio.');
 
-  const [[duplicate]] = await pool.query('SELECT id FROM roles WHERE name=? AND id<>?', [name, id]);
+  const [[duplicate]] = await pool.query('SELECT id FROM roles WHERE name = $1 AND id <> $2', [name, id]);
   if (duplicate) throw badRequest('Ya existe un rol con ese nombre.');
 
   const permissions = existing.is_admin
     ? ALL_PERMISSIONS
     : sanitizePermissions(req.body?.permissions);
 
-  await pool.query('UPDATE roles SET name=?, permissions=? WHERE id=?', [name, JSON.stringify(permissions), id]);
+  await pool.query('UPDATE roles SET name = $1, permissions = $2 WHERE id = $3', [name, JSON.stringify(permissions), id]);
   const [[row]] = await pool.query(
     `SELECT r.*, (SELECT COUNT(*) FROM users u WHERE u.role_id = r.id) AS user_count
-     FROM roles r WHERE r.id=?`,
+     FROM roles r WHERE r.id = $1`,
     [id]
   );
   res.json({ role: rolePayload(row) });

@@ -3,7 +3,7 @@ import {
   ChartColumn, RefreshCw, Download, ClipboardList, Wallet,
   TrendingUp, Ban, CalendarDays, ShoppingBag, Package,
 } from 'lucide-react';
-import { api, money } from '../api/client.js';
+import { api, API_BASE, money } from '../api/client.js';
 
 const today = () => new Date().toISOString().slice(0,10);
 const daysAgo = (n) => new Date(Date.now()-n*86400000).toISOString().slice(0,10);
@@ -23,7 +23,7 @@ export default function Reportes() {
   };
   useEffect(()=>{ load(); }, []);
 
-  const exportCsv = () => { window.open(`/api/reports/export.csv?from=${from}&to=${to}`, '_blank'); };
+  const exportCsv = () => { window.open(`${API_BASE}/api/reports/export.csv?from=${from}&to=${to}`, '_blank'); };
   const channelLabel = { table:'Mesa', takeaway:'Para llevar', delivery:'Delivery' };
 
   return (

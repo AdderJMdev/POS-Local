@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { io } from 'socket.io-client';
+import { connectSocket } from '../api/socket.js';
 import {
   Truck, RefreshCw, Play, CheckCircle2, Check, Wallet, Ban, MapPin,
 } from 'lucide-react';
@@ -40,7 +40,7 @@ export default function Delivery() {
   }, [filter]);
 
   useEffect(() => {
-    const socket = io();
+    const socket = connectSocket();
     const refresh = () => load().catch(() => {});
     socket.on('orders:created', refresh);
     socket.on('orders:updated', refresh);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Settings, Store, Save, ImagePlus, Database, Trash2 } from 'lucide-react';
-import { api } from '../api/client.js';
+import { api, assetUrl } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 const CURRENCIES = [
@@ -94,7 +94,7 @@ export default function Configuracion() {
         </form>
         <form className="card" onSubmit={uploadLogo}>
           <h3 className="section-title"><ImagePlus size={18} aria-hidden="true" />Logo</h3>
-          {form.logo_path ? <img src={form.logo_path} alt="Logo" style={{maxWidth:180,maxHeight:120,objectFit:'contain',border:'1px solid var(--line)',borderRadius:8,background:'var(--color-surface-strong)'}} /> : <div className="muted">Sin logo</div>}
+          {form.logo_path ? <img src={assetUrl(form.logo_path)} alt="Logo" style={{maxWidth:180,maxHeight:120,objectFit:'contain',border:'1px solid var(--line)',borderRadius:8,background:'var(--color-surface-strong)'}} /> : <div className="muted">Sin logo</div>}
           <div style={{marginTop:12}}>
             <label>Subir logo</label>
             <input type="file" accept="image/*" onChange={e=>setLogo(e.target.files?.[0] || null)} />

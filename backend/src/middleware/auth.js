@@ -1,5 +1,5 @@
 import { pool } from '../db/pool.js';
-import { parseCookies, SESSION_COOKIE } from '../auth/session.js';
+import { sessionTokenFromHeader } from '../auth/session.js';
 import { ALL_PERMISSIONS, parsePermissions } from '../auth/permissions.js';
 
 export function can(user, permission) {
@@ -11,7 +11,7 @@ export function canAny(user, permissions) {
 }
 
 export async function resolveUser(req) {
-  const token = parseCookies(req.headers.cookie || '')[SESSION_COOKIE];
+  const token = sessionTokenFromHeader(req.headers.cookie || '');
   if (!token) return null;
   const [[row]] = await pool.query(
     `SELECT s.token, u.id, u.username, u.active,
@@ -19,12 +19,12 @@ export async function resolveUser(req) {
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      JOIN roles r ON r.id = u.role_id
-     WHERE s.token=? AND s.expires_at > NOW(3)`,
+     WHERE s.token = $1 AND s.expires_at > NOW()`,
     [token]
   );
   if (!row) return null;
   if (!row.active) {
-    await pool.query('DELETE FROM sessions WHERE token=?', [token]);
+    await pool.query('DELETE FROM sessions WHERE token = $1', [token]);
     return null;
   }
   return {

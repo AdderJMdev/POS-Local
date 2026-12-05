@@ -14,28 +14,28 @@ router.post('/', requirePermission('products.manage'), asyncHandler(async (req, 
   const name = String(req.body?.name || '').trim();
   if (!name) throw badRequest('El nombre de la categoría es obligatorio.');
   const sortOrder = Number(req.body?.sort_order ?? 0) || 0;
-  const active = req.body?.active === false ? 0 : 1;
-  const [r] = await pool.query('INSERT INTO categories (name, sort_order, active) VALUES (?, ?, ?)', [name, sortOrder, active]);
-  const [rows] = await pool.query('SELECT * FROM categories WHERE id=?', [r.insertId]);
+  const active = req.body?.active !== false;
+  const [r] = await pool.query('INSERT INTO categories (name, sort_order, active) VALUES ($1, $2, $3) RETURNING id', [name, sortOrder, active]);
+  const [rows] = await pool.query('SELECT * FROM categories WHERE id = $1', [r.insertId]);
   res.status(201).json(rows[0]);
 }));
 
 router.put('/:id', requirePermission('products.manage'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const [exist] = await pool.query('SELECT id FROM categories WHERE id=?', [id]);
+  const [exist] = await pool.query('SELECT id FROM categories WHERE id = $1', [id]);
   if (!exist.length) throw notFound('Categoría no encontrada.');
   const name = String(req.body?.name || '').trim();
   if (!name) throw badRequest('El nombre de la categoría es obligatorio.');
   const sortOrder = Number(req.body?.sort_order ?? 0) || 0;
-  const active = req.body?.active === false ? 0 : 1;
-  await pool.query('UPDATE categories SET name=?, sort_order=?, active=? WHERE id=?', [name, sortOrder, active, id]);
-  const [rows] = await pool.query('SELECT * FROM categories WHERE id=?', [id]);
+  const active = req.body?.active !== false;
+  await pool.query('UPDATE categories SET name = $1, sort_order = $2, active = $3 WHERE id = $4', [name, sortOrder, active, id]);
+  const [rows] = await pool.query('SELECT * FROM categories WHERE id = $1', [id]);
   res.json(rows[0]);
 }));
 
 router.delete('/:id', requirePermission('products.manage'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const [r] = await pool.query('DELETE FROM categories WHERE id=?', [id]);
+  const [r] = await pool.query('DELETE FROM categories WHERE id = $1', [id]);
   if (!r.affectedRows) throw notFound('Categoría no encontrada.');
   res.status(204).end();
 }));

@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: pos-local
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm ci --prefix backend && npm ci --prefix frontend --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: pos-local-db
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "false"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO_DATA
+        value: "true"
+
+databases:
+  - name: pos-local-db
+    plan: free
+    databaseName: pos_local
+    user: pos_local

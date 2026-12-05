@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ShoppingBag, Plus, Minus, Send } from 'lucide-react';
-import { api, money } from '../api/client.js';
+import { api, assetUrl, money } from '../api/client.js';
 
 export default function MenuPublico() {
   const { token } = useParams();
@@ -75,7 +75,7 @@ export default function MenuPublico() {
     <div className="public">
       <div className="public-header">
         <div className="public-brand">
-          {business?.logo_path ? <img src={business.logo_path} alt="Logo" /> : <div style={{width:56,height:56,borderRadius:10,background:'var(--color-matcha-cream)',color:'var(--color-text)',display:'grid',placeItems:'center',fontWeight:800}}>POS</div>}
+          {business?.logo_path ? <img src={assetUrl(business.logo_path)} alt="Logo" /> : <div style={{width:56,height:56,borderRadius:10,background:'var(--color-matcha-cream)',color:'var(--color-text)',display:'grid',placeItems:'center',fontWeight:800}}>POS</div>}
           <div>
             <h1>{business?.business_name || 'Restaurante'}</h1>
             <div className="muted">Carta digital {table?.name ? `· ${table.name}` : '· Para llevar / Delivery'}</div>
@@ -95,7 +95,7 @@ export default function MenuPublico() {
               <div className="products-grid">
                 {cat.products.map(p => (
                   <div key={p.id} className="product-card">
-                    {p.image_path ? <img src={p.image_path} alt={p.name} /> : <div style={{height:140,background:'var(--color-cream)',borderRadius:8}} />}
+                    {p.image_path ? <img src={assetUrl(p.image_path)} alt={p.name} /> : <div style={{height:140,background:'var(--color-cream)',borderRadius:8}} />}
                     <h4>{p.name}</h4>
                     {p.description && <div className="small-muted">{p.description}</div>}
                     <div className="row" style={{justifyContent:'space-between', marginTop:'auto'}}>

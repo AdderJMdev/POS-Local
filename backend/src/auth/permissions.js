@@ -114,13 +114,13 @@ export const DEFAULT_ROLES = [
   {
     code: 'admin',
     name: 'Administrador',
-    isAdmin: 1,
+    isAdmin: true,
     permissions: ALL_PERMISSIONS,
   },
   {
     code: 'cashier',
     name: 'Cajero',
-    isAdmin: 0,
+    isAdmin: false,
     permissions: [
       'dashboard.view',
       'orders.view', 'orders.create', 'orders.status', 'orders.pay', 'orders.cancel',
@@ -134,13 +134,13 @@ export const DEFAULT_ROLES = [
   {
     code: 'cook',
     name: 'Cocinero',
-    isAdmin: 0,
+    isAdmin: false,
     permissions: ['kitchen.view', 'kitchen.status'],
   },
   {
     code: 'waiter',
     name: 'Mesero',
-    isAdmin: 0,
+    isAdmin: false,
     permissions: [
       'dashboard.view',
       'orders.view', 'orders.create', 'orders.status',
@@ -153,7 +153,7 @@ export const DEFAULT_ROLES = [
   {
     code: 'courier',
     name: 'Repartidor',
-    isAdmin: 0,
+    isAdmin: false,
     permissions: ['delivery.view', 'delivery.status'],
   },
 ];

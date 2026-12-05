@@ -17,15 +17,28 @@ import customersRoutes from './modules/customers/customers.routes.js';
 import reservationsRoutes from './modules/reservations/reservations.routes.js';
 import reportsRoutes from './modules/reports/reports.routes.js';
 import maintenanceRoutes from './modules/maintenance/maintenance.routes.js';
+import filesRoutes from './modules/files/files.routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp() {
   const app = express();
-  app.use(cors());
-  app.use(express.json());
-  app.use('/uploads', express.static(env.uploadsDir));
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
 
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    next();
+  });
+
+  if (env.frontendOrigin) {
+    app.use(cors({ origin: env.frontendOrigin, credentials: true }));
+  }
+  app.use(express.json({ limit: '1mb' }));
+
+  app.use('/health', healthRoutes);
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes);
   app.use('/api/users', usersRoutes);
@@ -40,12 +53,13 @@ export function createApp() {
   app.use('/api/reservations', reservationsRoutes);
   app.use('/api/reports', reportsRoutes);
   app.use('/api/maintenance', maintenanceRoutes);
+  app.use('/api/files', filesRoutes);
 
-  // Serve frontend build in local "production" mode
+  // Sirve el frontend compilado (una sola instancia en Render).
   const dist = path.resolve(__dirname, '../../frontend/dist');
   app.use(express.static(dist));
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) return next();
+    if (req.path.startsWith('/api') || req.path.startsWith('/health')) return next();
     res.sendFile(path.join(dist, 'index.html'), (err) => {
       if (err) next();
     });
@@ -53,8 +67,16 @@ export function createApp() {
 
   app.use((req, res) => res.status(404).json({ error: 'No encontrado' }));
   app.use((err, req, res, _next) => {
-    console.error(err);
-    res.status(err.status || 500).json({ error: err.message || 'Error interno del servidor' });
+    if (err?.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ error: 'La imagen supera el tamaño máximo permitido.' });
+    }
+
+    const status = Number(err?.status) || 500;
+    if (status >= 500) console.error(err?.stack || err?.message || err);
+    return res.status(status).json({
+      error: status >= 500 ? 'Error interno del servidor' : err.message,
+    });
   });
+
   return app;
 }

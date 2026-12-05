@@ -4,7 +4,7 @@ import {
   House, ClipboardList, ChefHat, CalendarDays, Users, ChartColumn,
   Package, Armchair, Settings, Store, Truck, ShieldCheck, LogOut, UserRound,
 } from 'lucide-react';
-import { api } from './api/client.js';
+import { api, assetUrl } from './api/client.js';
 import { useAuth } from './auth/AuthContext.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Configuracion from './pages/Configuracion.jsx';
@@ -44,7 +44,7 @@ function Layout({ children, settings, user, logout }) {
       <aside className="sidebar">
         <div className="brand">
           {settings?.logo_path
-            ? <img className="brand-logo" src={settings.logo_path} alt={name} />
+            ? <img className="brand-logo" src={assetUrl(settings.logo_path)} alt={name} />
             : <Store size={24} aria-hidden="true" />}
           <span className="brand-name" title={name}>{name}</span>
         </div>

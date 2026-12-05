@@ -28,6 +28,10 @@ function calcTotals(subtotalCents, settings) {
   return { subtotal_cents: subtotalCents, total_cents: subtotalCents + tax, tax_cents: tax };
 }
 
+function inClause(values) {
+  return values.map((_, index) => `$${index + 1}`).join(', ');
+}
+
 async function fetchOrder(id) {
   const [[order]] = await pool.query(
     `SELECT o.*, t.name AS table_name, t.token AS table_token,
@@ -35,10 +39,10 @@ async function fetchOrder(id) {
      FROM orders o
      LEFT JOIN tables t ON t.id = o.table_id
      LEFT JOIN customers c ON c.id = o.customer_id
-     WHERE o.id=?`, [id]
+     WHERE o.id = $1`, [id]
   );
   if (!order) return null;
-  const [items] = await pool.query('SELECT * FROM order_items WHERE order_id=? ORDER BY id ASC', [id]);
+  const [items] = await pool.query('SELECT * FROM order_items WHERE order_id = $1 ORDER BY id ASC', [id]);
   return { ...order, items };
 }
 
@@ -48,9 +52,16 @@ router.get('/', requirePermission(...ORDER_READERS), asyncHandler(async (req, re
   const params = [];
   if (status) {
     const statuses = String(status).split(',').map(s => s.trim()).filter(s => ALLOWED.includes(s));
-    if (statuses.length) { where.push(`o.status IN (${statuses.map(()=>'?').join(',')})`); params.push(...statuses); }
+    if (statuses.length) {
+      const start = params.length;
+      statuses.forEach(s => params.push(s));
+      where.push(`o.status IN (${statuses.map((_, i) => `$${start + i + 1}`).join(', ')})`);
+    }
   }
-  if (channel && CHANNELS.includes(String(channel))) { where.push('o.channel = ?'); params.push(String(channel)); }
+  if (channel && CHANNELS.includes(String(channel))) {
+    params.push(String(channel));
+    where.push(`o.channel = $${params.length}`);
+  }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const [orders] = await pool.query(
     `SELECT o.*, t.name AS table_name, c.name AS customer_name_rel
@@ -63,7 +74,7 @@ router.get('/', requirePermission(...ORDER_READERS), asyncHandler(async (req, re
   const ids = orders.map(o => o.id);
   let items = [];
   if (ids.length) {
-    const [rows] = await pool.query(`SELECT * FROM order_items WHERE order_id IN (${ids.map(()=>'?').join(',')}) ORDER BY id ASC`, ids);
+    const [rows] = await pool.query(`SELECT * FROM order_items WHERE order_id IN (${inClause(ids)}) ORDER BY id ASC`, ids);
     items = rows;
   }
   const byOrder = new Map();
@@ -87,11 +98,11 @@ router.post('/', asyncHandler(async (req, res) => {
   const requestedChannel = CHANNELS.includes(channel) ? channel : (tableToken || table_id ? 'table' : 'takeaway');
   let tableId = null;
   if (tableToken) {
-    const [[table]] = await pool.query('SELECT id, active, name FROM tables WHERE token=?', [String(tableToken)]);
+    const [[table]] = await pool.query('SELECT id, active, name FROM tables WHERE token = $1', [String(tableToken)]);
     if (!table || !table.active) throw badRequest('Mesa no válida o inactiva.');
     tableId = table.id;
   } else if (table_id) {
-    const [[table]] = await pool.query('SELECT id, active FROM tables WHERE id=?', [Number(table_id)]);
+    const [[table]] = await pool.query('SELECT id, active FROM tables WHERE id = $1', [Number(table_id)]);
     if (!table || !table.active) throw badRequest('Mesa no válida o inactiva.');
     tableId = table.id;
   }
@@ -116,7 +127,7 @@ router.post('/', asyncHandler(async (req, res) => {
   }
 
   const ids = [...new Set(normalized.map(n => n.productId))];
-  const [prodRows] = await pool.query(`SELECT id, name, price_cents, active FROM products WHERE id IN (${ids.map(()=>'?').join(',')})`, ids);
+  const [prodRows] = await pool.query(`SELECT id, name, price_cents, active FROM products WHERE id IN (${inClause(ids)})`, ids);
   const prodMap = new Map(prodRows.map(p => [Number(p.id), p]));
   for (const n of normalized) {
     const p = prodMap.get(n.productId);
@@ -131,12 +142,12 @@ router.post('/', asyncHandler(async (req, res) => {
     return { product_id: p.id, product_name: p.name, unit_price_cents: p.price_cents, quantity: n.quantity, line_total_cents: lineTotal, item_note: n.note };
   });
 
-  const [[settings]] = await pool.query('SELECT tax_rate, tax_included FROM settings WHERE id=1');
+  const [[settings]] = await pool.query('SELECT tax_rate, tax_included FROM settings WHERE id = 1');
   const totals = calcTotals(subtotal, settings);
 
   let customerId = null;
   if (customer_id) {
-    const [[c]] = await pool.query('SELECT id FROM customers WHERE id=?', [Number(customer_id)]);
+    const [[c]] = await pool.query('SELECT id FROM customers WHERE id = $1', [Number(customer_id)]);
     if (c) customerId = c.id;
   }
 
@@ -145,7 +156,7 @@ router.post('/', asyncHandler(async (req, res) => {
     await conn.beginTransaction();
     const [r] = await conn.query(
       `INSERT INTO orders (table_id, customer_id, channel, status, customer_name, customer_phone, delivery_address, customer_note, subtotal_cents, tax_cents, total_cents)
-       VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, 'pending', $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
       [tableId, customerId, requestedChannel,
        (customer_name || '').toString().slice(0,150) || null,
        (customer_phone || '').toString().slice(0,50) || null,
@@ -157,7 +168,7 @@ router.post('/', asyncHandler(async (req, res) => {
     for (const line of lines) {
       await conn.query(
         `INSERT INTO order_items (order_id, product_id, product_name, unit_price_cents, quantity, line_total_cents, item_note)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [orderId, line.product_id, line.product_name, line.unit_price_cents, line.quantity, line.line_total_cents, line.item_note]
       );
     }
@@ -180,12 +191,12 @@ router.patch('/:id/status', requireAuth, asyncHandler(async (req, res) => {
   if (!ALLOWED.includes(status)) throw badRequest('Estado de pedido inválido.');
   const allowed = STATUS_PERMISSIONS[status] || ['orders.status', 'kitchen.status', 'delivery.status'];
   if (!canAny(req.user, allowed)) throw forbidden('No tienes permiso para cambiar el pedido a este estado.');
-  const [[existing]] = await pool.query('SELECT id, status FROM orders WHERE id=?', [id]);
+  const [[existing]] = await pool.query('SELECT id, status FROM orders WHERE id = $1', [id]);
   if (!existing) throw notFound('Pedido no encontrado.');
   if (status === 'paid') {
-    await pool.query('UPDATE orders SET status=?, paid_at=COALESCE(paid_at, NOW(3)) WHERE id=?', [status, id]);
+    await pool.query('UPDATE orders SET status = $1, paid_at = COALESCE(paid_at, NOW()) WHERE id = $2', [status, id]);
   } else {
-    await pool.query('UPDATE orders SET status=? WHERE id=?', [status, id]);
+    await pool.query('UPDATE orders SET status = $1 WHERE id = $2', [status, id]);
   }
   const order = await fetchOrder(id);
   const io = req.app.get('io');
@@ -196,14 +207,14 @@ router.patch('/:id/status', requireAuth, asyncHandler(async (req, res) => {
 router.patch('/:id/customer', requirePermission('orders.view', 'orders.create', 'customers.manage'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   const { customer_id, customer_name, customer_phone } = req.body || {};
-  const [[existing]] = await pool.query('SELECT id FROM orders WHERE id=?', [id]);
+  const [[existing]] = await pool.query('SELECT id FROM orders WHERE id = $1', [id]);
   if (!existing) throw notFound('Pedido no encontrado.');
   let customerId = null;
   if (customer_id) {
-    const [[c]] = await pool.query('SELECT id FROM customers WHERE id=?', [Number(customer_id)]);
+    const [[c]] = await pool.query('SELECT id FROM customers WHERE id = $1', [Number(customer_id)]);
     if (c) customerId = c.id;
   }
-  await pool.query('UPDATE orders SET customer_id=?, customer_name=?, customer_phone=? WHERE id=?', [
+  await pool.query('UPDATE orders SET customer_id = $1, customer_name = $2, customer_phone = $3 WHERE id = $4', [
     customerId,
     (customer_name || '').toString().slice(0,150) || null,
     (customer_phone || '').toString().slice(0,50) || null,

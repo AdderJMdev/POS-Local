@@ -49,6 +49,13 @@ const SECTIONS = {
     statements: ['DELETE FROM tables'],
     resetTables: ['tables'],
   },
+  files: {
+    label: 'Archivos',
+    description: 'Logos e imágenes de productos',
+    countSql: 'SELECT COUNT(*) AS c FROM files',
+    statements: ['DELETE FROM files'],
+    resetTables: ['files'],
+  },
 };
 
 router.get('/sections', asyncHandler(async (_req, res) => {
@@ -85,7 +92,7 @@ router.post('/clear', asyncHandler(async (req, res) => {
 
   // Reinicia los contadores de ID (fuera de la transacción).
   for (const table of section.resetTables) {
-    try { await pool.query(`ALTER TABLE \`${table}\` AUTO_INCREMENT = 1`); } catch { /* noop */ }
+    try { await pool.query(`ALTER TABLE "${table}" ALTER COLUMN id RESTART WITH 1`); } catch { /* noop */ }
   }
 
   res.json({ ok: true, section: key, label: section.label });

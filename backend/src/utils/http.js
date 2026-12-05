@@ -25,3 +25,9 @@ export function forbidden(message = 'No tienes permiso para esta acción.') {
   err.status = 403;
   return err;
 }
+
+export function tooManyRequests(message = 'Demasiados intentos. Intenta de nuevo más tarde.') {
+  const err = new Error(message);
+  err.status = 429;
+  return err;
+}

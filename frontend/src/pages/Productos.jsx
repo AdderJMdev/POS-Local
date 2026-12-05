@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Package, Plus, Save, X, Pencil, Tag, Power, ImagePlus } from 'lucide-react';
-import { api, money } from '../api/client.js';
+import { api, assetUrl, money } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 const empty = { name: '', category_id: '', description: '', price: '', active: true };
@@ -105,7 +105,7 @@ export default function Productos() {
                   <td>{money(p.price_cents, currency)}</td>
                   <td><span className={`badge ${p.active ? 'ready':'cancelled'}`}>{p.active ? 'Activo':'Inactivo'}</span></td>
                   <td>
-                    {p.image_path ? <img src={p.image_path} alt="" style={{width:44,height:44,objectFit:'cover',borderRadius:6}} /> : <span className="small-muted">Sin imagen</span>}
+                    {p.image_path ? <img src={assetUrl(p.image_path)} alt="" style={{width:44,height:44,objectFit:'cover',borderRadius:6}} /> : <span className="small-muted">Sin imagen</span>}
                     {canManage && <div className="row" style={{marginTop:4}}><ImagePlus size={14} aria-hidden="true" /><input type="file" accept="image/*" style={{fontSize:11}} onChange={e=>uploadImage(p, e.target.files?.[0])} /></div>}
                   </td>
                   <td className="row">

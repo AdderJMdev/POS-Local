@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 
 export const SESSION_COOKIE = 'pos_session';
 export const SESSION_TTL_DAYS = 7;
@@ -21,10 +22,41 @@ export function newSessionToken() {
   return crypto.randomBytes(32).toString('hex');
 }
 
+function sign(token) {
+  return crypto.createHmac('sha256', env.sessionSecret).update(token).digest('hex');
+}
+
+export function signSessionToken(token) {
+  return `${token}.${sign(token)}`;
+}
+
+export function verifySessionValue(value) {
+  const raw = String(value || '');
+  const index = raw.lastIndexOf('.');
+  if (index <= 0) return null;
+  const token = raw.slice(0, index);
+  const signature = raw.slice(index + 1);
+  if (!/^[a-f0-9]{64}$/i.test(signature)) return null;
+  const expected = sign(token);
+  const provided = Buffer.from(signature, 'hex');
+  const calculated = Buffer.from(expected, 'hex');
+  if (provided.length !== calculated.length || !crypto.timingSafeEqual(provided, calculated)) return null;
+  return token;
+}
+
+export function sessionTokenFromHeader(header = '') {
+  const raw = parseCookies(header)[SESSION_COOKIE];
+  return raw ? verifySessionValue(raw) : null;
+}
+
+function cookieAttributes() {
+  return `Path=/; HttpOnly; SameSite=Lax${env.cookieSecure ? '; Secure' : ''}`;
+}
+
 export function sessionCookie(token) {
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_DAYS * 24 * 60 * 60}`;
+  return `${SESSION_COOKIE}=${signSessionToken(token)}; ${cookieAttributes()}; Max-Age=${SESSION_TTL_DAYS * 24 * 60 * 60}`;
 }
 
 export function clearSessionCookie() {
-  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  return `${SESSION_COOKIE}=; ${cookieAttributes()}; Max-Age=0`;
 }

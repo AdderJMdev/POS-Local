@@ -18,39 +18,42 @@ router.get('/', requirePermission('tables.view', 'tables.manage', 'reservations.
 router.post('/', requirePermission('tables.manage'), asyncHandler(async (req, res) => {
   const name = String(req.body?.name || '').trim();
   if (!name) throw badRequest('El nombre de la mesa es obligatorio.');
-  const seats = req.body?.seats ? Number(req.body.seats) : null;
+  const seatsRaw = req.body?.seats;
+  const seats = seatsRaw === '' || seatsRaw == null ? null : Number(seatsRaw);
+  if (seats !== null && (!Number.isInteger(seats) || seats <= 0)) throw badRequest('Asientos inválidos.');
   const token = newToken();
-  const [r] = await pool.query('INSERT INTO tables (name, token, seats, active) VALUES (?, ?, ?, 1)', [name, token, seats]);
-  const [[row]] = await pool.query('SELECT * FROM tables WHERE id=?', [r.insertId]);
+  const [r] = await pool.query('INSERT INTO tables (name, token, seats, active) VALUES ($1, $2, $3, TRUE) RETURNING id', [name, token, seats]);
+  const [[row]] = await pool.query('SELECT * FROM tables WHERE id = $1', [r.insertId]);
   res.status(201).json({ ...row, menu_url: `${env.appBaseUrl.replace(/\/$/, '')}/menu/${row.token}` });
 }));
 
 router.put('/:id', requirePermission('tables.manage'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const [[existing]] = await pool.query('SELECT * FROM tables WHERE id=?', [id]);
+  const [[existing]] = await pool.query('SELECT * FROM tables WHERE id = $1', [id]);
   if (!existing) throw notFound('Mesa no encontrada.');
   const name = String(req.body?.name ?? existing.name).trim();
   if (!name) throw badRequest('El nombre de la mesa es obligatorio.');
   const seats = req.body?.seats === '' || req.body?.seats == null ? null : Number(req.body.seats);
-  const active = req.body?.active === undefined ? existing.active : (req.body.active ? 1 : 0);
-  await pool.query('UPDATE tables SET name=?, seats=?, active=? WHERE id=?', [name, seats, active, id]);
-  const [[row]] = await pool.query('SELECT * FROM tables WHERE id=?', [id]);
+  if (seats !== null && (!Number.isInteger(seats) || seats <= 0)) throw badRequest('Asientos inválidos.');
+  const active = req.body?.active === undefined ? existing.active : !!req.body.active;
+  await pool.query('UPDATE tables SET name = $1, seats = $2, active = $3 WHERE id = $4', [name, seats, active, id]);
+  const [[row]] = await pool.query('SELECT * FROM tables WHERE id = $1', [id]);
   res.json({ ...row, menu_url: `${env.appBaseUrl.replace(/\/$/, '')}/menu/${row.token}` });
 }));
 
 router.post('/:id/regenerate-token', requirePermission('tables.manage'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const [[existing]] = await pool.query('SELECT id FROM tables WHERE id=?', [id]);
+  const [[existing]] = await pool.query('SELECT id FROM tables WHERE id = $1', [id]);
   if (!existing) throw notFound('Mesa no encontrada.');
   const token = newToken();
-  await pool.query('UPDATE tables SET token=? WHERE id=?', [token, id]);
-  const [[row]] = await pool.query('SELECT * FROM tables WHERE id=?', [id]);
+  await pool.query('UPDATE tables SET token = $1 WHERE id = $2', [token, id]);
+  const [[row]] = await pool.query('SELECT * FROM tables WHERE id = $1', [id]);
   res.json({ ...row, menu_url: `${env.appBaseUrl.replace(/\/$/, '')}/menu/${row.token}` });
 }));
 
 router.get('/:id/qr', requirePermission('tables.view', 'tables.manage', 'reservations.view', 'reservations.manage', 'orders.view', 'orders.create'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const [[row]] = await pool.query('SELECT * FROM tables WHERE id=?', [id]);
+  const [[row]] = await pool.query('SELECT * FROM tables WHERE id = $1', [id]);
   if (!row) throw notFound('Mesa no encontrada.');
   const url = `${env.appBaseUrl.replace(/\/$/, '')}/menu/${row.token}`;
   const dataUrl = await QRCode.toDataURL(url, { margin: 1, width: 320 });
@@ -59,7 +62,7 @@ router.get('/:id/qr', requirePermission('tables.view', 'tables.manage', 'reserva
 
 router.delete('/:id', requirePermission('tables.manage'), asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
-  const [r] = await pool.query('UPDATE tables SET active=0 WHERE id=?', [id]);
+  const [r] = await pool.query('UPDATE tables SET active = FALSE WHERE id = $1', [id]);
   if (!r.affectedRows) throw notFound('Mesa no encontrada.');
   res.json({ ok: true });
 }));

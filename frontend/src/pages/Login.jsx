@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Store, LockKeyhole, User, LogIn } from 'lucide-react';
-import { api } from '../api/client.js';
+import { api, assetUrl } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 export default function Login() {
@@ -43,7 +43,7 @@ export default function Login() {
       <form className="auth-card" onSubmit={submit}>
         <div className="auth-brand">
           {settings?.logo_path
-            ? <img src={settings.logo_path} alt={name} />
+            ? <img src={assetUrl(settings.logo_path)} alt={name} />
             : <span className="auth-brand-icon"><Store size={30} aria-hidden="true" /></span>}
           <div>
             <h1>{name}</h1>

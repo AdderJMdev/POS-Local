@@ -1,7 +1,8 @@
-const BASE = import.meta.env.VITE_API_URL || '';
+export const API_BASE = String(import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 async function req(path, options = {}) {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
+    credentials: 'include',
     headers: options.body instanceof FormData ? {} : { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
   });
@@ -16,6 +17,12 @@ async function req(path, options = {}) {
     throw error;
   }
   return data;
+}
+
+export function assetUrl(url) {
+  if (!url) return '';
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  return API_BASE ? `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}` : url;
 }
 
 export const api = {

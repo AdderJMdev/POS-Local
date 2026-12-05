@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { io } from 'socket.io-client';
+import { connectSocket } from '../api/socket.js';
 import {
   ClipboardList, RefreshCw, Plus, Trash2, Play, CheckCircle2,
   Truck, Check, Wallet, Ban, Send,
@@ -47,7 +47,7 @@ export default function Pedidos() {
   useEffect(() => { load().catch(e=>setErr(e.message)); }, [filter, channelFilter]);
 
   useEffect(() => {
-    const socket = io();
+    const socket = connectSocket();
     const refresh = () => load().catch(()=>{});
     socket.on('orders:created', refresh);
     socket.on('orders:updated', refresh);

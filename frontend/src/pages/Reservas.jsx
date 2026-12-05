@@ -6,6 +6,12 @@ import { useAuth } from '../auth/AuthContext.jsx';
 const empty = { customer_name:'', customer_phone:'', party_size:2, reservation_at:'', table_id:'', status:'pending', notes:'' };
 const labels = { pending:'Pendiente', confirmed:'Confirmada', seated:'Sentada', cancelled:'Cancelada', completed:'Completada', no_show:'No asistió' };
 
+const toLocalInput = (value) => {
+  const d = new Date(value);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
 export default function Reservas() {
   const { can } = useAuth();
   const canManage = can('reservations.manage');
@@ -24,12 +30,17 @@ export default function Reservas() {
   const save = async (e) => {
     e.preventDefault(); setErr('');
     try {
-      const payload = { ...form, party_size:Number(form.party_size||1), table_id: form.table_id ? Number(form.table_id) : null };
+      const payload = {
+        ...form,
+        party_size: Number(form.party_size || 1),
+        table_id: form.table_id ? Number(form.table_id) : null,
+        reservation_at: form.reservation_at ? new Date(form.reservation_at).toISOString() : '',
+      };
       if (editing) await api.put(`/api/reservations/${editing}`, payload); else await api.post('/api/reservations', payload);
       setForm(empty); setEditing(null); await load();
     } catch(e){ setErr(e.message); }
   };
-  const edit = (r) => { setEditing(r.id); setForm({ ...r, reservation_at: r.reservation_at ? new Date(r.reservation_at).toISOString().slice(0,16) : '', table_id: r.table_id || '', notes: r.notes || '', customer_phone: r.customer_phone || '' }); };
+  const edit = (r) => { setEditing(r.id); setForm({ ...r, reservation_at: r.reservation_at ? toLocalInput(r.reservation_at) : '', table_id: r.table_id || '', notes: r.notes || '', customer_phone: r.customer_phone || '' }); };
   const setStatus = async (r, status) => { await api.patch(`/api/reservations/${r.id}/status`, {status}); await load(); };
 
   return (

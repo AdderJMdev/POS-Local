@@ -23,14 +23,14 @@ Incorporar control de acceso al POS Local, que anteriormente funcionaba sin aute
 
 Se implementó un sistema de autenticación basado en sesiones con cookie `HttpOnly`, contraseñas cifradas con `scrypt` y autorización por permisos.
 
-La cuenta inicial se crea automáticamente al iniciar el backend por primera vez:
+La cuenta inicial se crea automáticamente en el primer arranque o al ejecutar `npm run db:seed`:
 
 | Campo | Valor |
 |---|---|
 | Usuario | `admin` |
-| Contraseña | `123456` |
+| Contraseña | `SEED_ADMIN_PASSWORD` o una contraseña aleatoria mostrada una sola vez |
 
-La carta pública (`/menu` y `/menu/:token`) permanece accesible sin sesión para que los clientes puedan consultar y crear pedidos.
+No existe una contraseña fija en el código. La carta pública (`/menu` y `/menu/:token`) permanece accesible sin sesión para que los clientes puedan consultar y crear pedidos.
 
 ---
 
@@ -38,7 +38,7 @@ La carta pública (`/menu` y `/menu/:token`) permanece accesible sin sesión par
 
 ### Backend
 
-- **Autenticación:** sesiones persistidas en MySQL.
+- **Autenticación:** sesiones persistidas en PostgreSQL.
 - **Contraseñas:** hash `scrypt` con sal aleatoria y comparación en tiempo constante.
 - **Autorización:** middleware que resuelve el usuario desde la cookie y valida permisos por endpoint.
 - **Administración:** rutas exclusivas para usuarios con rol administrador.
@@ -56,7 +56,7 @@ La carta pública (`/menu` y `/menu/:token`) permanece accesible sin sesión par
 
 ## 4. Base de datos
 
-Se crean automáticamente tres tablas al iniciar el backend.
+Las tablas de autenticación (`roles`, `users` y `sessions`) se crean automáticamente al iniciar el backend, junto con el resto del esquema PostgreSQL.
 
 ### `roles`
 
@@ -89,7 +89,7 @@ Se crean automáticamente tres tablas al iniciar el backend.
 | `expires_at` | DATETIME(3) | Expiración |
 | `created_at` | DATETIME(3) | Fecha de creación |
 
-La sesión tiene una duración de **7 días**. El token se guarda en la cookie `pos_session` con `HttpOnly` y `SameSite=Lax`.
+La sesión tiene una duración de **7 días**. El token se guarda en la cookie `pos_session` con `HttpOnly`, `SameSite=Lax` y `Secure` en producción. El valor de la cookie se firma con HMAC-SHA256 usando `SESSION_SECRET`.
 
 ---
 
@@ -297,7 +297,7 @@ README.md
 - `npm run build` del frontend: **correcto**.
 - `node --check` de todos los archivos del backend: **correcto**.
 - Pruebas de API:
-  - Login con `admin / 123456`.
+  - Login con `admin` y la contraseña definida en `SEED_ADMIN_PASSWORD`.
   - Consulta de sesión con `/api/auth/me`.
   - Cierre de sesión y rechazo posterior con `401`.
   - Creación de rol sin contraseña: rechazada con `403`.
